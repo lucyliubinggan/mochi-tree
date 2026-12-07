@@ -1566,7 +1566,16 @@
         display: none;
       }
     }
-  </style>
+  
+    @media (pointer: coarse) {
+      #filmGrainOverlay { display: none; }
+      #canvasContainer { touch-action: none; }
+      #topRightIcons { top: max(56px, env(safe-area-inset-top)); }
+      .glass-glyph-btn { min-width: 40px; min-height: 40px; }
+    }
+    #mobileShareTree { position: fixed; z-index: 80; bottom: max(14px, env(safe-area-inset-bottom)); right: 12px; border: 1px solid rgba(230,207,163,.4); background: #151c1ddd; color: #f5e7cb; padding: 10px 14px; border-radius: 24px; font: 13px system-ui; cursor: pointer; }
+    @media (pointer: fine) { #mobileShareTree { display: none; } }
+</style>
 </head>
 <body>
   <div id="canvasContainer"></div>
@@ -2510,6 +2519,8 @@
       // =========================================================================
       // 5. Three.js Stage: Aurora Dome, Obsidian Mirror Lake & Emerald Starlight Tree
       // =========================================================================
+      const mobileLite = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const renderDpr = () => Math.min(window.devicePixelRatio || 1, mobileLite ? 1 : 2);
       const container = document.getElementById('canvasContainer');
       const overlayCanvas = document.getElementById('overlayFxCanvas');
       const overlayCtx = overlayCanvas.getContext('2d');
@@ -2520,11 +2531,11 @@
       camera.position.set(0, 3.65, 11.0);
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: 'high-performance',
+        antialias: !mobileLite,
+        powerPreference: mobileLite ? 'low-power' : 'high-performance',
         preserveDrawingBuffer: true
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(renderDpr());
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2541,6 +2552,7 @@
       mirrorGroup.scale.y = -1;
       mirrorGroup.position.y = 0.0;
       worldPivot.add(mirrorGroup);
+      mirrorGroup.visible = !mobileLite;
 
       const hemiLight = new THREE.HemisphereLight(0xfff8ee, 0x181e38, 1.05);
       scene.add(hemiLight);
@@ -2818,10 +2830,10 @@
       }
 
       // 26,500 Volumetric Sculpted Pine Boughs & Prismatic Starburst Bokeh
-      const FOLIAGE_COUNT = 26500;
+      const FOLIAGE_COUNT = mobileLite ? 13000 : 26500;
       const foliageUniforms = {
         uTime: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: renderDpr() },
         uHeart: { value: 0 },
         uScatter: { value: 0 },
         uNebula: { value: 0 },
@@ -3064,7 +3076,7 @@
       mirrorGroup.add(buildFoliageSystem(true));
 
       // 156 Sculpted 3D Haute-Couture Jewel, Murano Glass & Pearl Ornaments
-      const JEWEL_COUNT = 156;
+      const JEWEL_COUNT = mobileLite ? 90 : 156;
       const coutureJewels = [];
       const jewelSphereGeo = new THREE.SphereGeometry(0.088, 20, 20);
       const jewelDiamondGeo = new THREE.OctahedronGeometry(0.095, 0);
@@ -3200,7 +3212,7 @@
       treeGroup.add(ribbonA, ribbonB, ribbonC);
 
       // 320 Helical Micro Fairy-Light Pearls along the Ribbons
-      const FAIRY_PEARL_COUNT = 320;
+      const FAIRY_PEARL_COUNT = mobileLite ? 160 : 320;
       const fairyPearlGeo = new THREE.BufferGeometry();
       const fairyPearlPos = new Float32Array(FAIRY_PEARL_COUNT * 3);
       for (let i = 0; i < FAIRY_PEARL_COUNT; i++) {
@@ -3825,7 +3837,7 @@
       loadUserCards().forEach((sc) => create3DHangingGreetingCard({ ...sc, userCreated: true }));
 
       // Falling Snow & Stardust Burst Pool
-      const SNOW_COUNT = 820;
+      const SNOW_COUNT = mobileLite ? 300 : 820;
       const snowGeo = new THREE.BufferGeometry();
       const snowPos = new Float32Array(SNOW_COUNT * 3);
       const snowVel = new Float32Array(SNOW_COUNT * 2);
@@ -4856,6 +4868,10 @@
         if (!entry) return;
         const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(entry.data)))));
         const shareUrl = window.location.href.split('#')[0] + `#card=${encoded}`;
+        if (navigator.share) {
+          try { await navigator.share({ title: 'MochiTree', text: 'A little Christmas greeting for you 🎄', url: shareUrl }); pulseAura(); return; }
+          catch (err) { if (err.name === 'AbortError') return; }
+        }
         let copied = false;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5092,6 +5108,7 @@
       }
 
       container.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) return;
         wakeUI();
         SoundEngine.unlockAndEnable();
         atelierDrawer.classList.remove('open');
@@ -5137,6 +5154,7 @@
       });
 
       window.addEventListener('pointermove', (e) => {
+        if (!e.isPrimary) return;
         updateNDC(e.clientX, e.clientY);
         cursorTrail.push({ x: e.clientX, y: e.clientY, age: 0 });
         if (cursorTrail.length > 26) cursorTrail.shift();
@@ -5203,6 +5221,7 @@
       });
 
       window.addEventListener('pointerup', (e) => {
+        if (!e.isPrimary) return;
         container.classList.remove('dragging');
 
         if (state.draggedMochi) {
@@ -5332,7 +5351,7 @@
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = renderDpr();
         renderer.setPixelRatio(dpr);
         foliageUniforms.uPixelRatio.value = dpr;
         overlayCanvas.width = Math.round(w * dpr);
@@ -5692,7 +5711,7 @@
         // Q-Bouncy Camera Distance, Elevation & FOV Springs
         state.sitPovBlend = lerp(state.sitPovBlend, state.sitPovActive ? 1 : 0, dt * 4.5);
         const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
-        const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
+        const portraitBoost = camera.aspect < 0.85 ? Math.min(8, 2.4 + Math.max(0, 0.65 - camera.aspect) * 18) : 0.0;
 
         [state.camDistCur, state.camDistVel] = stepSpring(state.camDistCur, state.camDistVel, lens.dist + portraitBoost, 68, 7.6, dt);
         [state.camYCur, state.camYVel]       = stepSpring(state.camYCur, state.camYVel, lens.camY + state.pitchOffset * 2.3, 62, 7.2, dt);
@@ -5898,7 +5917,7 @@
           b.sprite.material.opacity = 1 - b.age / b.life;
         }
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = renderDpr();
         overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
         for (let i = cursorTrail.length - 1; i >= 0; i--) {
           cursorTrail[i].age += dt;
@@ -5927,5 +5946,13 @@
       setTimeout(pulseAura, 350);
     })();
   </script>
+<button id="mobileShareTree" type="button">分享 🎄</button>
+<script>
+ document.getElementById('mobileShareTree').addEventListener('click', async function () {
+ const url = location.href;
+ if (navigator.share) { try { await navigator.share({title:'MochiTree',url}); return; } catch(e) { if(e.name==='AbortError') return; } }
+ try { await navigator.clipboard.writeText(url); this.textContent='已复制链接'; } catch(e) { window.prompt('复制链接',url); }
+ });
+</script>
 </body>
 </html>
